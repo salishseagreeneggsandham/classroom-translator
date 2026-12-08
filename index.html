@@ -16,6 +16,40 @@
       flex-direction: column;
       height: 100vh;
     }
+    #launcher {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+    }
+    #launchBtn {
+      padding: 14px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #fff;
+      background: #16a34a;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    #fallbackLink {
+      color: #93c5fd;
+      font-size: 13px;
+    }
+    #launchNote {
+      color: #f87171;
+      font-size: 13px;
+      min-height: 18px;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
     .controls {
       display: flex;
       gap: 8px;
@@ -58,147 +92,39 @@
   </style>
 </head>
 <body>
-  <div class="controls">
-    <button id="toggleBtn" type="button">Start Listening</button>
-    <button id="clearBtn" type="button">Clear</button>
-    <span id="status">Loading...</span>
+  <div id="launcher">
+    <button id="launchBtn" type="button">Launch Live Translator</button>
+    <a id="fallbackLink" href="https://salishseagreeneggsandham.github.io/classroom-translator/" target="_blank" rel="noopener">Or open in a new tab</a>
+    <div id="launchNote"></div>
   </div>
 
-  <div id="spanishBox"></div>
-  <div id="englishBar">Spoken English will appear here...</div>
+  <div id="app">
+    <div class="controls">
+      <button id="toggleBtn" type="button">Start Listening</button>
+      <button id="clearBtn" type="button">Clear</button>
+      <span id="status">Loading...</span>
+    </div>
+
+    <div id="spanishBox"></div>
+    <div id="englishBar">Spoken English will appear here...</div>
+  </div>
 
   <script>
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const toggleBtn = document.getElementById("toggleBtn");
-    const clearBtn = document.getElementById("clearBtn");
-    const statusEl = document.getElementById("status");
-    const spanishBox = document.getElementById("spanishBox");
-    const englishBar = document.getElementById("englishBar");
-
-    let recognition = null;
-    let isListening = false;
-
-    function setStatus(msg, isError = false) {
-      statusEl.textContent = msg;
-      statusEl.classList.toggle("error", isError);
+    let isEmbedded = false;
+    try {
+      isEmbedded = window.self !== window.top;
+    } catch (e) {
+      isEmbedded = true;
     }
 
-    function updateButton() {
-      toggleBtn.textContent = isListening ? "Stop Listening" : "Start Listening";
-      toggleBtn.classList.toggle("listening", isListening);
-    }
+    const launcherEl = document.getElementById("launcher");
+    const appEl = document.getElementById("app");
+    const launchBtn = document.getElementById("launchBtn");
+    const launchNote = document.getElementById("launchNote");
 
-    if (!SpeechRecognition) {
-      setStatus("Speech API not supported in this browser (v2)", true);
-      englishBar.textContent = "This browser does not support Web Speech Recognition. Please use desktop Google Chrome.";
-      toggleBtn.disabled = true;
-    } else {
-      setStatus("Ready (v2)");
-      recognition = new SpeechRecognition();
-      recognition.lang = "en-US";
-      recognition.continuous = true;
-      recognition.interimResults = true;
+    if (isEmbedded) {
+      appEl.style.display = "none";
+      launcherEl.style.display = "flex";
 
-      recognition.onstart = () => {
-        setStatus("Listening...");
-      };
-
-      recognition.onresult = (event) => {
-        let interim = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
-            englishBar.textContent = transcript;
-            translateAndDisplay(transcript.trim());
-          } else {
-            interim += transcript;
-          }
-        }
-        if (interim) {
-          englishBar.textContent = interim + "...";
-        }
-      };
-
-      recognition.onerror = (event) => {
-        if (event.error === "no-speech") return;
-        setStatus("Error: " + event.error, true);
-        englishBar.textContent = "Speech error: " + event.error;
-        if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
-          isListening = false;
-          updateButton();
-        }
-      };
-
-      recognition.onend = () => {
-        if (isListening) {
-          setTimeout(() => {
-            if (!isListening) return;
-            try { recognition.start(); } catch (e) {}
-          }, 250);
-        } else if (!statusEl.classList.contains("error")) {
-          setStatus("Stopped");
-        }
-      };
-    }
-
-    async function translateAndDisplay(text) {
-      if (!text) return;
-      const line = document.createElement("div");
-      line.className = "line";
-      line.textContent = "...";
-      spanishBox.appendChild(line);
-      spanishBox.scrollTop = spanishBox.scrollHeight;
-
-      try {
-        const res = await fetch(
-          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|es`
-        );
-        const data = await res.json();
-        line.textContent = data.responseData.translatedText || text;
-      } catch (e) {
-        line.textContent = "[Translation error]";
-      }
-      spanishBox.scrollTop = spanishBox.scrollHeight;
-    }
-
-    toggleBtn.addEventListener("click", async () => {
-      if (!recognition) return;
-
-      if (isListening) {
-        isListening = false;
-        updateButton();
-        recognition.stop();
-        return;
-      }
-
-      setStatus("Requesting microphone...");
-      try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach(track => track.stop());
-        }
-      } catch (err) {
-        setStatus("Mic blocked: " + err.name, true);
-        englishBar.textContent = "Microphone access failed (" + err.name + ": " + err.message + "). Check Chrome's address bar and macOS System Settings > Privacy & Security > Microphone.";
-        return;
-      }
-
-      try {
-        isListening = true;
-        updateButton();
-        recognition.start();
-      } catch (err) {
-        isListening = false;
-        updateButton();
-        setStatus("Start failed", true);
-        englishBar.textContent = "Could not start speech recognition: " + err.message;
-      }
-    });
-
-    clearBtn.addEventListener("click", () => {
-      spanishBox.innerHTML = "";
-      englishBar.textContent = "Spoken English will appear here...";
-    });
-  </script>
-</body>
-</html>
+      launchBtn.addEventListener("click", () => {
+        const popup = window.
