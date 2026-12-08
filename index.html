@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Classroom Translator (EN → ES)</title>
+  <title>Live Classroom Translator (EN to ES)</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -35,27 +35,10 @@
       border-radius: 10px;
       cursor: pointer;
     }
-    #fallbackLink {
-      color: #93c5fd;
-      font-size: 13px;
-    }
-    #launchNote {
-      color: #f87171;
-      font-size: 13px;
-      min-height: 18px;
-    }
-    #app {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-    }
-    .controls {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 10px;
-    }
+    #fallbackLink { color: #93c5fd; font-size: 13px; }
+    #launchNote { color: #f87171; font-size: 13px; min-height: 18px; }
+    #app { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
     button {
       padding: 10px 16px;
       font-size: 15px;
@@ -102,29 +85,48 @@
     <div class="controls">
       <button id="toggleBtn" type="button">Start Listening</button>
       <button id="clearBtn" type="button">Clear</button>
-      <span id="status">Loading...</span>
+      <span id="status">Loading (v4)...</span>
     </div>
-
     <div id="spanishBox"></div>
     <div id="englishBar">Spoken English will appear here...</div>
   </div>
 
   <script>
+    window.onerror = function (msg, src, line) {
+      var s = document.getElementById("status");
+      var b = document.getElementById("englishBar");
+      if (s) {
+        s.textContent = "Script error (line " + line + ")";
+        s.classList.add("error");
+      }
+      if (b) {
+        b.textContent = msg;
+      }
+    };
+  </script>
+
+  <script>
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const launcherEl = document.getElementById("launcher");
+    const appEl = document.getElementById("app");
+    const launchBtn = document.getElementById("launchBtn");
+    const launchNote = document.getElementById("launchNote");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusEl = document.getElementById("status");
+    const spanishBox = document.getElementById("spanishBox");
+    const englishBar = document.getElementById("englishBar");
+
+    let recognition = null;
+    let isListening = false;
     let isEmbedded = false;
+
     try {
       isEmbedded = window.self !== window.top;
     } catch (e) {
       isEmbedded = true;
     }
 
-    const launcherEl = document.getElementById("launcher");
-    const appEl = document.getElementById("app");
-    const launchBtn = document.getElementById("launchBtn");
-    const launchNote = document.getElementById("launchNote");
-
-    if (isEmbedded) {
-      appEl.style.display = "none";
-      launcherEl.style.display = "flex";
-
-      launchBtn.addEventListener("click", () => {
-        const popup = window.
+    function setStatus(msg, isError) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle
